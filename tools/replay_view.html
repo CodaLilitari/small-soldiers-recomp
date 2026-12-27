@@ -1,0 +1,215 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>First mission replay · PCRecomp</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1417;--panel:#152025;--ink:#eef4f1;--soft:#a8bac0;--line:#304147;--hot:#8ce5c3;--cold:#ffcc85}
+*{box-sizing:border-box}body{margin:0 auto;max-width:1400px;padding:28px 28px 42px;font:15px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+h1,h2,figure,p{margin:0}h1{font-size:clamp(30px,4vw,46px);letter-spacing:-.045em;line-height:1.2;margin:.18em 0}
+h2{font-size:21px;letter-spacing:-.02em}p,footer{color:var(--soft)}a{color:var(--hot);text-underline-offset:3px}a:hover{color:white}
+small,.micro,figcaption{font:600 12px/1.5 Consolas,monospace;letter-spacing:.065em;text-transform:uppercase;color:var(--soft)}
+small,.ok{color:var(--hot)}header,.bar,figcaption,.pick,.controls{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+select,button{background:#1c292f;color:var(--ink);border-radius:6px;border:1px solid var(--line);font:inherit;padding:7px 11px;cursor:pointer}
+button:hover,select:hover{border-color:var(--hot)}button[aria-pressed=true]{background:var(--hot);color:var(--bg);font-weight:650}button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--cold);outline-offset:3px}
+#stats{margin:20px 0;display:flex;gap:6px 24px;flex-wrap:wrap;border-block:1px solid var(--line);padding:12px 0;color:var(--soft)}
+#stats b{margin-right:5px;color:var(--ink);font-weight:650}#stats .ok b{color:var(--hot)}
+#steps,#events{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}
+#steps button,#events button{font-size:13px;padding:6px 10px}#events button{color:var(--cold);font-variant-numeric:tabular-nums}
+#frames{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:14px 0}
+figcaption{padding:0 0 7px;color:var(--cold)}figure+figure figcaption{color:var(--hot)}
+img{width:100%;background:black;aspect-ratio:4/3;object-fit:contain;image-rendering:pixelated;display:block}
+#evidence{margin:24px 0 16px;padding:18px 20px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+#state{display:grid;grid-template-columns:minmax(240px,320px) minmax(0,1fr);gap:16px 26px;margin-top:18px}
+canvas{border:1px solid var(--line);width:100%;aspect-ratio:1/1;display:block;background:#10181c}
+#legend{font-size:13px;margin-top:7px}#legend strong{color:var(--hot)}#legend b{color:var(--cold)}
+#metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:15px;margin:15px 0}
+#metrics span,#metrics b{display:block}#metrics b,output{font:600 18px/1.4 Consolas,monospace}
+#path{font:14px/1.6 Consolas,monospace;overflow-wrap:anywhere;margin-bottom:18px}
+#position{flex:1;accent-color:var(--hot);min-width:100px}output{color:var(--hot);min-width:7.4em;text-align:right}
+#note{font-size:13px}#stamp{color:var(--soft);font:13px/1.5 Consolas,monospace;overflow-wrap:anywhere;margin:10px 0 0}
+footer{font-size:14px}footer a{margin-right:18px}footer p{margin-top:10px;max-width:100ch}#alert{color:var(--cold)}
+@media(max-width:740px){body{padding:20px 14px}#frames,#state{grid-template-columns:1fr}#evidence{padding:12px}canvas{max-width:270px}.controls{gap:5px}output{font-size:15px}#position{order:3;flex-basis:100%}}
+</style></head>
+<body>
+<header>
+  <div><small>PCRecomp &nbsp; / &nbsp; first mission comparison</small><h1 id="name"></h1><p id="mission"></p></div>
+  <div class="pick"><label class="micro" for="runs">Test</label><select id="runs"></select></div>
+</header>
+<div id="stats"></div>
+<div class="bar"><h2 id="checkpoint">Checkpoint</h2><p id="note"></p></div>
+<nav id="steps" aria-label="Saved frames"></nav>
+<div id="frames">
+  <figure><figcaption>Original x86 <span class="micro">640 × 480</span></figcaption><a id="left"><img alt="Original game frame"></a></figure>
+  <figure><figcaption>Translated C <span class="micro">640 × 480</span></figcaption><a id="right"><img alt="Translated game frame"></a></figure>
+</div>
+<p role="alert" id="alert"></p>
+<section id="evidence">
+  <div class="bar"><h2>Recorded state</h2><span id="counter" class="micro"></span></div>
+  <div class="controls">
+    <button id="prev" aria-label="Previous record">←</button>
+    <input type="range" id="position" aria-label="State record" min="0" step="1">
+    <button id="next" aria-label="Next record">→</button>
+    <output id="time" for="position"></output>
+  </div>
+  <div id="state">
+    <div><canvas width="560" height="560" id="map" role="img" aria-label="Unit locations on a 28 by 28 tile grid"></canvas>
+      <p id="legend"><strong>● Focus unit</strong> &nbsp; <b>● Remaining route</b><br>Gray dots mark other occupants. A ring marks an unoccupied focus tile.</p></div>
+    <div><h2 id="unit"></h2><div id="metrics"></div><p id="path"></p><span class="micro">Jump to an event</span><nav id="events" aria-label="Events"></nav>
+    <p id="stamp"></p></div>
+  </div>
+</section>
+<footer>
+  <a id="report">Result JSON</a><a id="native">Original timeline</a><a id="translated">Translated timeline</a>
+  <p>Both paths use the same PCRecomp host with silent audio and skipped movies. Times are virtual. Timelines retain changes and named snapshots. The state slider shows the most recent saved frame above and the selected record on the grid. A match applies only to the tested inputs and sampled fields.</p>
+</footer>
+<script>
+"use strict";
+const files = /*REPLAYS*/[];
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString("en-US");
+const seconds = t => (t / 1000).toFixed(3) + " s";
+const tile = xy => "(" + xy.join(", ") + ")";
+const human = name => name[0].toUpperCase()+name.slice(1).replaceAll("_"," ");
+const title = d => d.game === "chaos-island" ? "Chaos Island" : "Small Soldiers";
+function node(parent,tag,content,cls) {
+  const el = document.createElement(tag);
+  el.textContent = content;
+  if (cls) el.className = cls;
+  parent.append(el);
+  return el;
+}
+let run, ci, who, chosen, index;
+function grid(r) {
+  const g = $("map").getContext("2d");
+  g.clearRect(0,0,560,560);
+  g.strokeStyle="#213239";
+  g.lineWidth=1;
+  for(let p=0;p<=560;p+=20) {
+    g.beginPath();g.moveTo(p+.5,0);g.lineTo(p+.5,560);g.moveTo(0,p+.5);g.lineTo(560,p+.5);g.stroke();
+  }
+  function dot(x,y,radius,color) {
+    g.fillStyle=color;
+    g.beginPath();g.arc(x*20+10,y*20+10,radius,0,2*Math.PI);g.fill();
+  }
+  if(!r.mission) {
+    g.fillStyle="#aac2cd";g.font="24px system-ui";g.textAlign="center";g.fillText("Before map entry",280,280);
+    return;
+  }
+  for(const [id,x,y,occupies] of r.units)
+    if(occupies && id!==run.focus) dot(x,y,6,"#9aafb9");
+  if(!r.hero) return;
+  for(const [x,y] of r.hero.path) dot(x,y,6,"#ffcc85");
+  const [x,y]=r.hero.tile;
+  dot(x,y,13,"#214d42");
+  dot(x,y,9,"#8ce5c3");
+  if(!r.hero.on_grid) dot(x,y,5,"#10181c");
+}
+function selectRecord(i) {
+  index=Number(i);
+  const r=run.rows[index], u=r.hero, m=r.mission;
+  $("position").value=index;
+  $("prev").disabled=index===0;
+  $("next").disabled=index===run.rows.length-1;
+  $("time").textContent=seconds(r.t);
+  $("counter").textContent="Record "+fmt(index+1)+" / "+fmt(run.rows.length)+"  ·  Poll "+fmt(r.poll);
+  let frame=index;
+  while(frame>0 && !run.rows[frame].tag) frame--;
+  const capture=run.rows[frame], tag=capture.tag;
+  if(chosen!==frame) {
+    chosen=frame;
+    $("alert").textContent="";
+    for (const [id,folder] of [["left","retail-1"],["right","play-1"]]) {
+      const link=$(id), img=link.querySelector("img");
+      link.href=run.url+"/"+folder+"/"+tag+".bmp";
+      img.onerror=()=>{$("alert").textContent="A game capture could not be opened. Keep the HTML and replay directories together."};
+      img.src=link.href;
+    }
+    for(const btn of $("steps").children) btn.setAttribute("aria-pressed",String(+btn.value===chosen));
+  }
+  $("checkpoint").textContent=human(tag)+"  ·  "+seconds(capture.t);
+  $("note").textContent=(frame===index ? "Saved frame" : "Last saved frame")+"  /  identical BMPs  /  "+run.frames[tag].slice(0,12);
+  $("unit").textContent=!m ? "Menu sequence" : who+"  #"+run.focus+(!u ? "  ·  removed" : u.selected ? "  ·  selected" : u.hp<=0 ? "  ·  down" : "");
+  const metrics=$("metrics");
+  metrics.replaceChildren();
+  function metric(name,value) {
+    const item=node(metrics,"div","");
+    node(item,"span",name,"micro");
+    node(item,"b",value);
+  }
+  if(u) {
+    metric("Tile",tile(u.tile));metric("Offset",tile(u.offset));metric("Health",u.hp+" / "+u.max_hp);
+    metric("Occupies tile",u.on_grid?"Yes":"No");
+  }
+  if(m) {
+    if(ci) {
+      metric("Supplies",m.supplies);metric("Eggs",m.eggs);metric("Base camp",m.base_camp?"Built":"Pending");metric("Tents",m.tents);
+    }
+    metric("Team",ci ? m.team : m.team+" / "+m.limit);
+  }
+  metric("Random state",r.rng);
+  $("path").textContent=!m?"Unit snapshots begin at map entry.":!u?"The unit has left the roster.":
+      "Remaining route   "+(u.path.length?u.path.map(tile).join(" → "):"—");
+  grid(r);
+}
+function selectRun(i) {
+  run=files[Number(i)];
+  ci=run.game==="chaos-island"; who=ci?"Ian":"Archer"; chosen=-1;
+  $("runs").value=i;
+  $("name").textContent=title(run);
+  $("mission").textContent=ci?"Mission 1  ·  Easy  ·  Move Ian, build the base camp and a tent.":
+      "Townhouse of Trouble  ·  Gorgonites, Beginner  ·  Move Archer and follow the fight in the doorway.";
+  const stats=$("stats");
+  stats.replaceChildren();
+  for (const [n,label] of [[run.pairs,run.pairs===1?"pair":"pairs"], [run.samples,"samples per run"],
+       [run.rows.length,"records per run"],[run.surfaceCount,"distinct images hashed"],[Object.keys(run.frames).length,"saved frames per run"]]) {
+    const el=node(stats,"span","");
+    node(el,"b",fmt(n));el.append(label);
+  }
+  node(stats,"span","✓ Exact match","ok");
+  $("steps").replaceChildren();
+  const names={};
+  run.rows.forEach((r,j)=>{
+    if(!r.tag) return;
+    names[r.tag]=j;
+    const b=node($("steps"),"button",human(r.tag));
+    b.value=j;
+    b.onclick=()=>selectRecord(j);
+  });
+  $("events").replaceChildren();
+  function jump(t,caption) {
+    const b=node($("events"),"button",caption);
+    b.title=seconds(t);b.onclick=()=>selectRecord(run.rows.findIndex(r=>r.t===t));
+  }
+  const log=run.milestones;
+  for(const [t,route] of log.planned) if(route.length) jump(t,route.length+(route.length===1?" tile left":" tiles left"));
+  jump(log.visited.at(-1)[0],"Arrived");
+  if(ci) {
+    const phases=["Start","Camp −20","Camp built","Tent −3","Tent built"];
+    log.supplies_camp_tents.forEach(([t],j)=>{if(j)jump(t,phases[j])});
+  } else {
+    for(const [t,hp] of log.hp.slice(1)) jump(t,hp===null?"Team reduced":hp+" HP");
+  }
+  $("stamp").textContent="Timeline SHA-256  "+run.hash;
+  $("position").max=run.rows.length-1;
+  $("report").href=run.url+"/result.json";
+  $("native").href=run.url+"/retail-1/timeline.jsonl";
+  $("translated").href=run.url+"/play-1/timeline.jsonl";
+  selectRecord(names.moved);
+}
+files.forEach((d,i)=>{
+  const caption=title(d)+"  /  Seed "+d.seed+(d.frames.retry?"  /  Camp retry":"");
+  node($("runs"),"option",caption).value=i;
+});
+$("runs").onchange=e=>selectRun(e.target.value);
+$("position").oninput=e=>selectRecord(e.target.value);
+$("prev").onclick=()=>selectRecord(index-1);
+$("next").onclick=()=>selectRecord(index+1);
+if(files.length) selectRun(0);
+</script>
+</body>
+</html>

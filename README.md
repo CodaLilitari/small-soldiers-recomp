@@ -45,6 +45,14 @@ python tools/mission.py "$work"
 
 The second command runs both paths on private desktops. It writes snapshots, logs and a comparison report under a fresh `mission-*` directory in the work folder. Keep these files private. See [test details and limits](docs/testing.md#mission-replay).
 
+For a repeatable comparison, run the following command with the same work folder.
+
+```powershell
+python tools/replay.py "$work"
+```
+
+This checks Archer's movement, damage and removal from the squad. It runs each execution path twice with a shared virtual clock and compares the full recorded timelines and all sampled image hashes. Open `index.html` in the new private `replay-*` folder to inspect frames and unit states. The [deterministic test guide](docs/testing.md#deterministic-comparison) covers other seeds, the observation limits and failure reports.
+
 To take control on the first map, run this from the checkout. Leave the window alone while the script navigates the menus. Start playing once the console prints `live input enabled`.
 
 ```powershell
@@ -68,6 +76,7 @@ Use `--retail` in place of `--play` to execute the original x86 under the same a
 | Imports resolved by Windows or host | 205 / 205 |
 | Original x86 vs translated C | 48 / 48 cases |
 | Clean startup traces to WinMain | 2 / 2 |
+| Deterministic pairs across three test settings | 6 / 6 |
 
 Coverage estimates the union of discovered address intervals. It does not measure gameplay completion. The lift discovered one more target than the catalog contained. Two startup callbacks at `0x00414F70` and `0x00423C30` were absent from the initial dispatch. The driver now seeds both and the tests require both to execute. The 16 video imports terminate the test if called. That trap applies only to the startup check. The play modes use a separate movie stand-in.
 

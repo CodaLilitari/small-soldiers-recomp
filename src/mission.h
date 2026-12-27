@@ -17,6 +17,7 @@ static HWND volatile window;
 static volatile LONG pointer = MAKELONG(310,240);
 static volatile BYTE pressed[256];
 static char install[MAX_PATH];
+#include "replay.h"
 
 static LONG WINAPI reg_open(HKEY parent,LPCSTR key,DWORD flags,REGSAM access,PHKEY result) {
     *result = (HKEY)(uintptr_t)0x111111;
@@ -118,6 +119,7 @@ static DWORD WINAPI game_thread(void *unused) {
     if (!span || (original && !native32_set_native(IMAGE_BASE))) return 6;
     native32_set_command_line(GAME_FILE);
     video_init();
+    if (replaying) replay_hooks();
     hooks();
     if (native32_bind(IMAGE_BASE,NULL,0)) return 8;
     fprintf(stderr,"[start] %s %s\n",GAME_ID,original ? "original x86" : "translated C");
@@ -128,53 +130,96 @@ static DWORD WINAPI game_thread(void *unused) {
     }
     return 0;
 }
-static void send_input(UINT msg,WPARAM key,LPARAM arg) {
-    if (!PostMessageA(window,msg,key,arg)) stop(17);
+/* The real-time worker and the deterministic pump consume the same actions.
+ * Return a delay in ms, zero for the next action, or -1 for live handoff. */
+static void inject(UINT msg,WPARAM state,LPARAM pos) {
+    if (!PostMessageA(window,msg,state,pos)) stop(17);
 }
-static DWORD WINAPI commands(void *arg) {
-    FILE *input = arg;
-    char line[512],op[32],path[MAX_PATH],tag[40];
-    while (!window) Sleep(25);
-    for (;;) {
-        if (!fgets(line,sizeof line,input)) { fputs("[test] missing end or handoff\n",stderr); stop(16); }
-        if (sscanf(line,"%31s",op)!=1 || op[0]=='#') continue;
-        fprintf(stderr,"[test] %s",line);
-        int x,y;
-        int n = sscanf(line,"%*s %d %d",&x,&y);
-        if (!strcmp(op,"handoff")) {
-            if (visible) {
-                fclose(input);
-                InterlockedExchange(&scripted,0);
-                fprintf(stderr,"[test] live input enabled\n");
-                return 0;
-            }
-        } else if (!strcmp(op,"end")) stop(visible ? 16 : 0);
-        else if (!strcmp(op,"wait") && n==1 && (unsigned)x<=60000) Sleep(x);
-        else if (!strcmp(op,"shot") && sscanf(line,"%*s %39s",tag)==1) {
-            if (visible) continue;
-            if (strspn(tag,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")!=strlen(tag)) stop(16);
-            int len = snprintf(path,sizeof path,"%s%s.bmp",captures,tag);
-            if (len<0 || len>=sizeof path || !draw_snapshot(path)) stop(19);
-        } else if (!strcmp(op,"key") && n==1 && (unsigned)x<256) {
-            pressed[x] = 1;
-            LONG bits = 1 | (MapVirtualKeyA(x,MAPVK_VK_TO_VSC)<<16);
-            send_input(WM_KEYDOWN,x,bits); Sleep(140);
-            pressed[x] = 0;
-            send_input(WM_KEYUP,x,bits|0xc0000000);
-        } else if (n==2 && (unsigned)x<640 && (unsigned)y<480 &&
-                   (!strcmp(op,"click") || !strcmp(op,"right") || !strcmp(op,"move"))) {
-            LPARAM xy = MAKELPARAM(x,y);
-            pointer = xy;
-            send_input(WM_MOUSEMOVE,0,xy); Sleep(180);
-            if (!strcmp(op,"move")) continue;
-            int right = !strcmp(op,"right"), k = right ? VK_RBUTTON : VK_LBUTTON;
-            pressed[k] = 1;
-            send_input(right ? WM_RBUTTONDOWN : WM_LBUTTONDOWN,right ? MK_RBUTTON : MK_LBUTTON,xy);
-            Sleep(160);
-            pressed[k] = 0;
-            send_input(right ? WM_RBUTTONUP : WM_LBUTTONUP,0,xy);
-        } else stop(16);
+
+static int number(const char *word) {
+    if (!*word || strlen(word)>5 || strspn(word,"0123456789")!=strlen(word)) return -1;
+    return atoi(word);
+}
+
+static int next_action(void) {
+    static UINT waiting,button;
+    static int key_press;
+    static LPARAM bits,xy;
+    char line[512],op[32],path[MAX_PATH],first[40],second[32],extra;
+
+    if (button) {
+        pressed[button]=0;
+        if (key_press) inject(WM_KEYUP,button,bits|0xc0000000);
+        else inject(button==VK_RBUTTON ? WM_RBUTTONUP : WM_LBUTTONUP,0,xy);
+        button=0;
+        key_press=0;
+        return 0;
     }
+    if (waiting) {
+        button=waiting;
+        waiting=0;
+        pressed[button]=1;
+        inject(button==VK_RBUTTON ? WM_RBUTTONDOWN : WM_LBUTTONDOWN,
+               button==VK_RBUTTON ? MK_RBUTTON : MK_LBUTTON,xy);
+        return 160;
+    }
+    if (!fgets(line,sizeof line,plan)) {
+        fputs("[test] missing end or handoff\n",stderr);
+        stop(16);
+    }
+    if (!strchr(line,'\n') && !feof(plan)) stop(16);
+    int fields=sscanf(line,"%31s %39s %31s %c",op,first,second,&extra);
+    if (fields<1 || op[0]=='#') return 0;
+    if (!replaying) fprintf(stderr,"[test] %s",line);
+    int x=fields>=2 ? number(first) : -1;
+    int y=fields>=3 ? number(second) : -1;
+    if (!strcmp(op,"handoff") && fields==1) {
+        if (!visible) return 0;
+        fclose(plan);
+        InterlockedExchange(&scripted,0);
+        fprintf(stderr,"[test] live input enabled\n");
+        return -1;
+    }
+    if (!strcmp(op,"end") && fields==1) {
+        fclose(plan);
+        if (replaying) finish_replay();
+        stop(visible ? 16 : 0);
+    }
+    if (!strcmp(op,"wait") && fields==2 && (unsigned)x<=60000) return x;
+    if (!strcmp(op,"shot") && fields==2) {
+        const char *tag=first;
+        if (visible) return 0;
+        if (strspn(tag,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")!=strlen(tag)) stop(16);
+        int len=snprintf(path,sizeof path,"%s%s.bmp",captures,tag);
+        if (len<0 || len>=sizeof path || !draw_snapshot(path)) stop(19);
+        if (replaying) observe(tag);
+        return 0;
+    }
+    if (!strcmp(op,"key") && fields==2 && x>0 && x<256) {
+        key_press=1;
+        button=x;
+        pressed[x]=1;
+        bits=1|(MapVirtualKeyA(x,MAPVK_VK_TO_VSC)<<16);
+        inject(WM_KEYDOWN,x,bits);
+        return 140;
+    }
+    if (fields==3 && (unsigned)x<640 && (unsigned)y<480 &&
+        (!strcmp(op,"click") || !strcmp(op,"right") || !strcmp(op,"move"))) {
+        pointer=xy=MAKELPARAM(x,y);
+        inject(WM_MOUSEMOVE,0,xy);
+        waiting=!strcmp(op,"move") ? 0 : (!strcmp(op,"right") ? VK_RBUTTON : VK_LBUTTON);
+        return 180;
+    }
+    fputs("[test] invalid command\n",stderr);
+    stop(16);
+    return -1;
+}
+static DWORD WINAPI commands(void *unused) {
+    while (!window) Sleep(25);
+    int delay;
+    while ((delay=next_action())>=0)
+        if (delay) Sleep(delay);
+    return 0;
 }
 static DWORD WINAPI deadline(void *arg) { Sleep(120000); if (scripted) ExitProcess(18); return 0; }
 static LONG WINAPI fault(EXCEPTION_POINTERS *p) {
@@ -186,9 +231,16 @@ static LONG WINAPI fault(EXCEPTION_POINTERS *p) {
     return EXCEPTION_CONTINUE_SEARCH;
 }
 static int play(int argc,char **argv) {
-    if (argc!=2 && (argc!=4 || (strcmp(argv[2],"--script") && strcmp(argv[2],"--mission")))) return 2;
+    if (argc==6 && !strcmp(argv[2],"--replay") && !strcmp(argv[4],"--seed")) {
+        if (!*argv[5] || strspn(argv[5],"0123456789")!=strlen(argv[5])) return 2;
+        seed_offset=strtoul(argv[5],NULL,10);
+        if (seed_offset>86400) return 2;
+        argc=4;
+    }
+    if (argc!=2 && (argc!=4 || (strcmp(argv[2],"--script") && strcmp(argv[2],"--replay") && strcmp(argv[2],"--mission")))) return 2;
     original = !strcmp(argv[1],"--retail");
     scripted = argc==4;
+    replaying = scripted && !strcmp(argv[2],"--replay");
     visible = !scripted || !strcmp(argv[2],"--mission");
     if (!visible && !GetEnvironmentVariableA("NATIVE32_HEADLESS",NULL,0))
         return native32_headless();
@@ -202,20 +254,19 @@ static int play(int argc,char **argv) {
     AddVectoredExceptionHandler(0,fault);
     if (!check_dispatch()) return 3;
     draw_init();
-    FILE *input = NULL;
     if (scripted) {
         char *filename = NULL;
         DWORD n = GetFullPathNameA(argv[3],sizeof captures,captures,&filename);
         if (!n || n>=sizeof captures || !filename) return 14;
-        input = _fsopen(captures,"r",_SH_DENYWR);
+        plan = _fsopen(captures,"r",_SH_DENYWR);
         *filename = 0;
-        if (!input || !CreateThread(NULL,0,deadline,NULL,0,NULL) ||
-            !CreateThread(NULL,0,commands,input,0,NULL)) return 14;
+        if (!plan || !CreateThread(NULL,0,deadline,NULL,0,NULL) ||
+            (!replaying && !CreateThread(NULL,0,commands,NULL,0,NULL))) return 14;
     }
     HANDLE thread = CreateThread(NULL,8<<20,game_thread,NULL,STACK_SIZE_PARAM_IS_A_RESERVATION,NULL);
     if (!thread) return 15;
     while (WaitForSingleObject(thread,33)==WAIT_TIMEOUT) {
-        if (window) draw_present(window);
+        if (window && !replaying) draw_present(window);
     }
     DWORD result;
     GetExitCodeThread(thread,&result);

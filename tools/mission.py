@@ -86,23 +86,24 @@ def replay(work, host, output, mode):
                                  stdout=log, stderr=subprocess.STDOUT)
     lines = (output / "run.log").read_text(encoding="utf-8", errors="replace").splitlines()
     require(process.returncode == 0, f"{mode} exited {process.returncode}, see {output}")
-    require(lines and lines[-1] == "[test] end" and any(
+    check_log(lines, mode, output)
+
+
+def check_log(lines, mode, output, last="[test] end"):
+    require(lines and lines[-1] == last and any(
         line.startswith("[bind]") and line.endswith(", 0 unresolved") for line in lines),
         f"Incomplete {mode} run, see {output}")
     tag = "original x86" if mode == "retail" else "translated C"
     require(f"[start] {PROFILE['id']} {tag}" in lines and
             ("[lift] entered WinMain" in lines) == (mode == "play"), f"Wrong execution path in {mode}")
-    for line in lines:
+    for line in lines[:-1]:
         require(line.startswith(("[bind]", "[start]", "[window]", "[sound]", "[draw]", "[video]",
                                  "[lift]", "[test]")) and "unsupported" not in line and "failed" not in line,
                 f"Unexpected {mode} diagnostic: {line}")
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("work", type=Path)
-    args = parser.parse_args()
-    work = args.work.resolve(strict=True)
+def validated_inputs(directory):
+    work = directory.resolve(strict=True)
     require(not work.is_relative_to(ROOT) and
             not any((p / ".git").exists() for p in (work, *work.parents)), "Use an external build")
     require(len(str(work)) <= 180, "Use a shorter work path")
@@ -110,6 +111,14 @@ def main():
     require(checksum(work / "input" / PROFILE["exe"]) == PROFILE["sha256"], "Retail hash mismatch")
     data = {name: checksum(work / "data" / name) for name in FILES[PROFILE["id"]]}
     require(all(data[name] == EXPECTED[name] for name in data), "Data mismatch, check stage_disc.py")
+    return work, host, data
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("work", type=Path)
+    args = parser.parse_args()
+    work, host, data = validated_inputs(args.work)
     output = Path(tempfile.mkdtemp(prefix="mission-", dir=work))
     print("Private captures and logs in", output, flush=True)
     report = {"game": PROFILE["id"], "retail_sha256": PROFILE["sha256"], "data_sha256": data,

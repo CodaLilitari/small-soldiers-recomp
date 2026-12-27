@@ -82,6 +82,46 @@ The plan supports `wait ms`, `move x y`, `click x y`, `right x y`, `key vk` (dec
 
 * `--mission FILE` opens a window, skips snapshots and returns control to the player at `handoff`.
 * `--script FILE` uses a private desktop, ignores `handoff` and exits at `end`. Copy the plan to a fresh folder **outside Git** before invoking this mode directly. It writes each primary-surface BMP beside the plan and refuses to replace an existing screenshot. The Python runner handles these paths for you. A two-minute watchdog bounds scripted input.
+* `--replay FILE [--seed N]` uses the same scripted events on the game thread with a virtual clock. It also refuses to overwrite a timeline. Use an empty output directory per run. `shot scene` starts the version-specific first-map probes. A different map or build can fail the layout checks.
+
+## Deterministic comparison
+
+Run the following with the matching game closed. Stage the data once as described in the README. The default is two original x86 runs and two translated C runs, each in its own process.
+
+```powershell
+python tools/test_replay.py
+python tools/replay.py "$work"
+python tools/replay.py "$work" --seed 1
+python tools/replay.py "$work" --seed 17
+```
+
+The fixture tests require no game files. The runner combines `mission.txt` through the first move with `scenario.txt`. It verifies the EXE, archives, host, input plan and execution paths. To run a single pair during development add `--rounds 1`. Other seeds may change the outcome of a fixed series of clicks.
+
+Archer (#44) starts on tile (12, 22). The route goes through (11, 21) and (10, 21) to (9, 20). A second order sends him to the doorway at (5, 17). This test deliberately observes incoming damage, lethal HP and removal from the unit list as the team count falls from three to two. The final hit can drive HP below zero. The interactive launcher hands control to the player before either order.
+
+Observed per run in two matching pairs at each setting. Samples include earlier menu checkpoints. Distinct images count different BMP hashes among the samples.
+
+| Seed | Samples | Records | Distinct images | Saved frames |
+| --- | ---: | ---: | ---: | ---: |
+| 0 | 5,051 | 1,017 | 427 | 11 |
+| 1 | 5,051 | 958 | 338 | 11 |
+| 17 | 5,051 | 1,015 | 390 | 11 |
+
+### Clock and observations
+
+* Only `--replay` substitutes time and timers. The first menu seed is the Unix timestamp of January 1, 2000 UTC plus `N` seconds (0–86400). The game's own startup initializes its random generator. The replay clock also drives the silent sound cursors.
+* The clock advances at an empty, unfiltered, removing message poll. The Small Soldiers test uses 5 ms steps to drive its 25 ms UI and 55 ms game timers. Delays round up to a whole poll. Due timers are coalesced. This is a reproducible host schedule. Polls do not correspond one-for-one to simulation updates or monitor refreshes.
+* Each named checkpoint records the seed state and SHA-256 of the primary-surface BMP, including the palette or RGB masks. From `scene` onward the host samples every such poll on the game thread. The timeline preserves all changes to observed state or surface bytes, plus every named checkpoint. Identical intermediate polls are omitted. The probe only reads this instance's guest objects.
+* The first-map profile uses `WORLD_SLOT` and the preceding screen slot, checks three expected vtables and a 28 × 28 map, then walks a bounded object list. A shared virtual method identifies the units to record. Other object classes, such as projectiles, are outside the comparison. Native pointers never appear in the timeline.
+* A unit record includes the runtime ID and type, tile, sub-tile offset, selected flag, current and maximum HP, movement goal and remaining waypoint list. `on_grid` means that the tile's occupant pointer equals the unit pointer. A building or a unit busy constructing one can be present in the list without occupying its reported tile. The mission object supplies additional counters. The raw status byte has no inferred victory meaning.
+
+### Evidence and failure modes
+
+Under the new `replay-*` directory, open `index.html` for a successful comparison. The two pictures come from the first pair. The slider also steps through changes between screenshots. The preceding capture stays labeled with its own timestamp. The viewer is local and needs its adjacent capture directories.
+
+Each run has a plan, a log, named BMPs and `timeline.jsonl`. The runner requires byte-identical timelines, timer totals and named BMPs across every run. It reports the first differing record or frame. It independently checks the visible markers, unit selection, sub-tile movement, planned path, tile sequence and scenario events. In `result.json`, `matched_retail` reports equality and `passed` also requires gameplay checks. An incomplete comparison can leave the equality field unset or null. A failed check exits nonzero. Test captures and generated code belong outside Git.
+
+The adapters are shared between the original and translated paths. These tests cannot rule out a bug common to both, establish original hardware timing, or verify an entire mission. Repeat `tools/mission.py` to exercise wall-clock behavior separately.
 
 ## Rebuild just the host
 

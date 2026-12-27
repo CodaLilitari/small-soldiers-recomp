@@ -1,0 +1,13 @@
+# Move into the doorway and observe combat until the squad loses Archer.
+click 198 86
+wait 240
+move 404 388
+wait 3300
+shot combat
+wait 3000
+shot wounded
+wait 5500
+shot loss
+wait 8000
+shot aftermath
+end

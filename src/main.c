@@ -146,7 +146,8 @@ int main(int argc, char **argv) {
         return play(argc,argv);
     if ((argc != 2 && argc != 4) || (argc == 4 && strcmp(argv[2], "--trace")) ||
         (strcmp(argv[1], "--probe") && strcmp(argv[1], "--startup"))) {
-        fputs("baseline.exe --probe|--startup [--trace FILE]\n", stderr);
+        fputs("baseline.exe --probe|--startup [--trace FILE]\n"
+              "baseline.exe --play|--retail [--mission FILE | --script FILE | --replay FILE [--seed N]]\n",stderr);
         return 2;
     }
     /* Reserve the original PE range at process start, before Windows can

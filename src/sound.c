@@ -10,6 +10,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+DWORD game_clock(void);
+
 typedef IDirectSound Device;
 typedef IDirectSoundBuffer Buffer;
 typedef struct { Device api; LONG refs; DWORD speakers; } SilentDevice;
@@ -71,13 +73,13 @@ static DWORD cursor(SilentBuffer *b, DWORD now) {
     return (DWORD)(at % b->size);
 }
 static void rebase(SilentBuffer *b) {
-    DWORD now = GetTickCount();
+    DWORD now = game_clock();
     b->start = cursor(b,now);
     b->tick = now;
 }
 static HRESULT WINAPI buf_position(Buffer *p, DWORD *play, DWORD *write) {
     SilentBuffer *b = (SilentBuffer*)p;
-    DWORD at = cursor(b,GetTickCount());
+    DWORD at = cursor(b,game_clock());
     DWORD lead = b->status ? (b->hz / 100) * b->fmt.nBlockAlign : 0;
     if (play) *play = at;
     if (write) *write = (at+lead) % b->size;
@@ -107,7 +109,7 @@ static HRESULT WINAPI buf_frequency(Buffer *p,DWORD *v) {
 }
 static HRESULT WINAPI buf_status(Buffer *p,DWORD *v) {
     if (!v) return DSERR_INVALIDPARAM;
-    cursor((SilentBuffer*)p,GetTickCount());
+    cursor((SilentBuffer*)p,game_clock());
     *v = ((SilentBuffer*)p)->status;
     return DS_OK;
 }
@@ -136,7 +138,7 @@ static HRESULT WINAPI buf_seek(Buffer *p,DWORD at) {
     SilentBuffer *b = (SilentBuffer*)p;
     if (at >= b->size) return DSERR_INVALIDPARAM;
     b->start = at;
-    b->tick = GetTickCount();
+    b->tick = game_clock();
     return DS_OK;
 }
 static HRESULT WINAPI buf_set_format(Buffer *p,LPCWAVEFORMATEX fmt) {

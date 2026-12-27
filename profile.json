@@ -17,5 +17,13 @@
   "startup_seeds": [
     4280176,
     4340784
-  ]
+  ],
+  "state": {
+    "WORLD_SLOT": "0x004A7C5C",
+    "RANDOM_SLOT": "0x004644EC",
+    "LEVEL_VT": "0x00459AF0",
+    "WORLD_VT": "0x0045A890",
+    "MISSION_VT": "0x00458058",
+    "UNIT_METHOD": "0x00404D10"
+  }
 }

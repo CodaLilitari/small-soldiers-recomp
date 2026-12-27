@@ -5,11 +5,14 @@
 #define WIN32_LEAN_AND_MEAN
 #define CINTERFACE
 #include <windows.h>
+#include <bcrypt.h>
 #include <ddraw.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+DWORD game_clock(void);
 
 typedef IDirectDraw2 DD;
 typedef IDirectDrawSurface DS;
@@ -83,6 +86,47 @@ static void describe(Info *out, Surface *s, Palette *pal) {
     }
 }
 
+static size_t bitmap_header(BITMAPFILEHEADER *file,const Info *desc) {
+    size_t n = sizeof desc->header + (desc->header.biBitCount == 16 ? sizeof desc->masks : sizeof desc->colors);
+    memset(file,0,sizeof *file);
+    file->bfType = 0x4d42;
+    file->bfOffBits = sizeof *file + n;
+    file->bfSize = file->bfOffBits + desc->header.biSizeImage;
+    return n;
+}
+
+/* The replay thread hashes the exact bytes draw_snapshot would write.
+ * Include palette or RGB masks. Skip redundant hashing on unchanged polls. */
+int draw_fingerprint(BCRYPT_ALG_HANDLE alg,char hex[65]) {
+    static BYTE prior[sizeof(BITMAPFILEHEADER)+sizeof(Info)+640*480*2];
+    static DWORD prior_size;
+    static char last[65];
+    BITMAPFILEHEADER file;
+    Info desc;
+    enter();
+    if (!primary || primary->writers) { leave(); return 0; }
+    describe(&desc,primary,primary->palette);
+    size_t n = bitmap_header(&file,&desc);
+    if (file.bfSize > sizeof prior) { leave(); return 0; }
+    int changed = prior_size != file.bfSize || memcmp(prior,&file,sizeof file)
+        || memcmp(prior+sizeof file,&desc,n)
+        || memcmp(prior+file.bfOffBits,primary->bmp.bits,desc.header.biSizeImage);
+    if (changed) {
+        memcpy(prior,&file,sizeof file);
+        memcpy(prior+sizeof file,&desc,n);
+        memcpy(prior+file.bfOffBits,primary->bmp.bits,desc.header.biSizeImage);
+    }
+    leave();
+    if (changed) {
+        BYTE hash[32];
+        if (BCryptHash(alg,NULL,0,prior,file.bfSize,hash,sizeof hash)) return 0;
+        for (int i=0;i<32;++i) sprintf(last+2*i,"%02x",hash[i]);
+        prior_size = file.bfSize;
+    }
+    memcpy(hex,last,sizeof last);
+    return 1;
+}
+
 int draw_snapshot(const char *path) {
     Info desc;
     BYTE *copy = NULL;
@@ -101,11 +145,8 @@ int draw_snapshot(const char *path) {
     leave();
     if (!copy) { fprintf(stderr, "[draw] snapshot unavailable\n"); return 0; }
     FILE *f = fopen(path, "wbx");
-    BITMAPFILEHEADER file = {0};
-    file.bfType = 0x4d42;
-    size_t info_size = sizeof desc.header + (desc.header.biBitCount == 16 ? sizeof desc.masks : sizeof desc.colors);
-    file.bfOffBits = sizeof file + info_size;
-    file.bfSize = file.bfOffBits + desc.header.biSizeImage;
+    BITMAPFILEHEADER file;
+    size_t info_size = bitmap_header(&file,&desc);
     int ok = f && fwrite(&file, sizeof file, 1, f) && fwrite(&desc, info_size, 1, f) &&
         fwrite(copy, desc.header.biSizeImage, 1, f);
     if (f && fclose(f)) ok = 0;
@@ -554,7 +595,7 @@ METHOD dd_getgdi(DD *d,DS **out) {
 }
 METHOD dd_frequency(DD *d,DWORD *v) { *v = 60; return DD_OK; }
 METHOD dd_scan(DD *d,DWORD *line) { *line = 0; return DD_OK; }
-METHOD dd_blank(DD *d,BOOL *yes) { *yes = (GetTickCount()%16) < 3; return DD_OK; }
+METHOD dd_blank(DD *d,BOOL *yes) { *yes = (game_clock()%16) < 3; return DD_OK; }
 METHOD dd_wait(DD *d,DWORD flags,HANDLE event) { Sleep(1); return DD_OK; }
 METHOD dd_init(DD *d,GUID *g) { return DDERR_ALREADYINITIALIZED; }
 UNUSED_METHOD(dd_duplicate,(DD *d,DS *s,DS **out))

@@ -54,6 +54,18 @@ add_executable(baseline
   "${rt}/recomp32/recomp_trace.c"
 )
 pcrecomp_gen_sources(baseline DIR "${GEN_DIR}" OPTIONS /bigobj)
+# Bind the read-only comparison probes to this exact disc profile.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/profile.json")
+set(watch_header "/* Generated from profile.json */\n")
+foreach(key WORLD_SLOT RANDOM_SLOT LEVEL_VT WORLD_VT MISSION_VT UNIT_METHOD)
+  string(JSON addr GET "${profile}" state "${key}")
+  if(NOT addr MATCHES "^0x[0-9a-fA-F]+$")
+    message(FATAL_ERROR "Invalid observation address for ${key}")
+  endif()
+  string(APPEND watch_header "#define ${key} ${addr}u\n")
+endforeach()
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/watch_profile.h" CONTENT "${watch_header}")
+set_property(SOURCE src/main.c APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_BINARY_DIR}")
 target_include_directories(baseline PRIVATE
   "${GEN_DIR}" "${rt}" "${rt}/native32" "${rt}/recomp32")
 target_compile_definitions(baseline PRIVATE
