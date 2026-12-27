@@ -23,9 +23,21 @@ Use the original Windows CD, an ISO, a ZIP with one ISO, an extracted disc direc
 
 The checksum locks this baseline to one retail revision. Keep your game and all build output **outside Git**. No game code, data, original binaries, or generated C is included.
 
-## Build and test
+## One-time setup on Windows
 
-Use Windows x64, Python 3.13 (64-bit), and Visual Studio with the x86/x64 C++ tools, Windows SDK, CMake and Ninja. The test build used MSVC 19.51. From the checkout in PowerShell, choose a fresh external work directory and substitute your own disc path.
+![Small Soldiers setup window with disc selection, execution mode and first mission controls](docs/launcher.png)
+
+1. Install **64-bit Python 3.13** and Visual Studio's **Desktop development with C++** tools, including the x86/x64 compiler, Windows SDK, CMake and Ninja. The launcher uses .NET Framework 4.8.
+2. Double-click **Play.cmd**. Drop your CD folder, ISO or ZIP containing one ISO onto the window. Choose **Set up & play**. The first run checks the disc, translates the game, builds a local player and tests it. It may download pinned Python packages and the pinned PCRecomp toolkit. The game files stay on your computer.
+3. Choose **Translated C** or **Original x86**. Both modes share the same host and input handling. Check **Start in the first mission** to let the game navigate the menus to Townhouse of Trouble on Beginner as the Gorgonites. Wait until the map opens before taking control. Use the window's close button to return to the launcher.
+
+The next time you open **Play.cmd**, choose **Play**. The launcher remembers your mode and mission option. To reuse a player you built yourself, select **Use an existing build** and choose its work folder or `build\baseline.exe`. Verification runs that executable, so only choose a build you trust.
+
+Settings and new builds live under `%LOCALAPPDATA%\PCRecomp\small-soldiers`. **Change installation** keeps the previous files. The new selection takes effect only after setup succeeds. To use a shorter work path or a different drive, open the launcher with `.\Play.cmd --home "D:\PCRecomp"` each time. **Details** shows the local path and log.
+
+## Command-line build and test
+
+Use Windows x64, Python 3.13 (64-bit), and Visual Studio with the x86/x64 C++ tools, Windows SDK, CMake and Ninja. Running `Setup.cmd` with arguments keeps the command-line workflow. The test build used MSVC 19.51. From the checkout in PowerShell, choose a fresh external work directory and substitute your own disc path.
 
 ```powershell
 $venv = "$env:LOCALAPPDATA\small-soldiers-tools"
@@ -36,7 +48,7 @@ python -m pip install -r requirements.txt
 .\Setup.cmd "D:\Discs\SSoldiers.iso" --work "$work"
 ```
 
-Setup verifies the EXE, fetches the [pinned toolkit ZIP](https://codeload.github.com/sp00nznet/pcrecomp/zip/a21419f672449b719a658c2edcc6c2bac198eaab), verifies its SHA-256, and runs the catalog, lift, build and tests. Only the toolkit is fetched by Setup. To use the same archive offline, append `--toolkit-zip "D:\Tools\pcrecomp.zip"`. Add `--lift-only` to stop after generating C. A new lift requires a new work directory.
+Setup verifies the EXE, fetches the [pinned toolkit ZIP](https://codeload.github.com/sp00nznet/pcrecomp/zip/a21419f672449b719a658c2edcc6c2bac198eaab), verifies its SHA-256, and runs the catalog, lift, build and tests. This command-line step fetches only the toolkit. To use the same archive offline, append `--toolkit-zip "D:\Tools\pcrecomp.zip"`. Add `--lift-only` to stop after generating C. A new lift requires a new work directory.
 
 ## Play and compare
 

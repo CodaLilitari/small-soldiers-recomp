@@ -3,6 +3,7 @@
  * Only --retail gives the original module executable permissions. */
 #include <share.h>
 #include <unknwn.h>
+#include <commctrl.h>
 void draw_init(void);
 int draw_snapshot(const char *);
 void draw_present(HWND);
@@ -43,6 +44,21 @@ static LONG WINAPI reg_get(HKEY key,LPCSTR name,DWORD *r,DWORD *type,BYTE *data,
     return 0;
 }
 
+/* Both games can consume a window close without ever returning from the
+ * simulation. Ask on our own visible top-level window, even during startup.
+ * The private test and replay paths have their own shutdown protocol. */
+static LRESULT CALLBACK player_frame(HWND h, UINT msg, WPARAM w, LPARAM l, UINT_PTR id, DWORD_PTR ref) {
+    (void)ref;
+    if (msg==WM_CLOSE || (msg==WM_SYSCOMMAND && (w&0xfff0)==SC_CLOSE)) {
+        if (MessageBoxA(h,"Close the game? Unsaved progress will be lost.",
+                        "PCRecomp",MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)==IDYES)
+            ExitProcess(0);
+        return 0;
+    }
+    if (msg==WM_NCDESTROY) RemoveWindowSubclass(h,player_frame,id);
+    return DefSubclassProc(h,msg,w,l);
+}
+
 static HWND WINAPI make_window(DWORD ex,LPCSTR cls,LPCSTR title,DWORD style,int x,int y,int w,int h,
                                HWND parent,HMENU menu,HINSTANCE app,LPVOID param) {
     RECT box = {0,0,640,480};
@@ -51,6 +67,8 @@ static HWND WINAPI make_window(DWORD ex,LPCSTR cls,LPCSTR title,DWORD style,int 
     HWND result = CreateWindowExA(0,cls,title,frame,CW_USEDEFAULT,CW_USEDEFAULT,
         box.right-box.left,box.bottom-box.top,parent,menu,app,param);
     fprintf(stderr,"[window] %p (%lu)\n",result,result ? 0 : GetLastError());
+    if (result && visible && !parent && !SetWindowSubclass(result,player_frame,1,0))
+        fputs("[window] close control unavailable\n",stderr);
     if (result) window = result;
     return result;
 }

@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import io
+from importlib.util import find_spec
 import json
 from pathlib import Path
 import shutil
@@ -10,9 +11,6 @@ import sys
 import tempfile
 import urllib.request
 import zipfile
-
-import pefile
-import pycdlib
 
 ROOT = Path(__file__).resolve().parent
 PROFILE = json.loads((ROOT / 'profile.json').read_text(encoding='utf-8'))
@@ -56,6 +54,7 @@ def get_toolkit(work, archive):
 
 
 def read_disc(stream):
+    import pycdlib
     iso = pycdlib.PyCdlib()
     iso.open_fp(stream)
     try:
@@ -127,6 +126,7 @@ def generate(gen, entries, pe):
 
 
 def lift(work, kit, exe):
+    import pefile
     from capstone import __version__ as cap_version
     sys.path[:0] = [str(kit / 'tools' / d) for d in ('lift', 'pe')]
     from drive32 import lift_image
@@ -176,6 +176,13 @@ def main():
     ap.add_argument('--toolkit-zip', type=Path, help='offline copy of the pinned GitHub ZIP')
     ap.add_argument('--lift-only', action='store_true', help='skip MSVC build and conformance')
     args = ap.parse_args()
+    required = ['capstone', 'pefile', 'pycdlib']
+    if not args.lift_only:
+        required.append('unicorn')
+    missing = [name for name in required if find_spec(name) is None]
+    if missing:
+        fail('Missing ' + ', '.join(missing) +
+             '. Run Play.cmd for automatic setup or install requirements.txt in your virtual environment.')
     work = external(args.work)
     if work.exists():
         fail('Work path already exists. Choose a new directory.')

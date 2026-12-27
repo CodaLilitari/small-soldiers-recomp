@@ -9,7 +9,6 @@ import shutil
 import tempfile
 import zipfile
 
-import pycdlib
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = json.loads((ROOT / "profile.json").read_text(encoding="utf-8"))
@@ -77,6 +76,7 @@ def disc(source, work):
         yield read
     else:
         with image_stream(source, work) as stream:
+            import pycdlib
             iso = pycdlib.PyCdlib()
             iso.open_fp(stream)
             try:
@@ -129,6 +129,7 @@ def stage(source, work):
 
 
 if __name__ == "__main__":
+    import pycdlib
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("--work", required=True, type=Path)

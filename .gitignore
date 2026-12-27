@@ -9,6 +9,14 @@
 !/CONTRIBUTING.md
 !/CMakeLists.txt
 !/Setup.cmd
+!/Play.cmd
+!/launcher/
+!/launcher/launch.py
+!/launcher/Launch.cs
+!/launcher/Illustration.cs
+!/launcher/app.manifest
+!/tools/test_launcher.py
+!/docs/launcher.png
 !/build.cmd
 !/profile.json
 !/baseline.json

@@ -5,6 +5,19 @@ startup test says nothing about the accuracy of a whole mission. All paths
 below are local. Run the commands in PowerShell with the project virtual
 environment active. Set `$work` to the external directory given to Setup.cmd.
 
+## Launcher checks
+
+Run `python -I -B tools/test_launcher.py` for the installer checks with synthetic files. With your own copy you can use the same launcher from PowerShell.
+
+```powershell
+.\Play.cmd --home "D:\PCRecomp" --prepare "D:\Discs\SmallSoldiers.iso"
+.\Play.cmd --home "D:\PCRecomp" --verify
+.\Play.cmd --home "D:\PCRecomp" --play --first-mission
+.\Play.cmd --home "D:\PCRecomp" --play --first-mission --retail
+```
+
+`--verify` hashes the disc archives in addition to verifying the lift, executable and local player. Ordinary launches check the archive sizes and both executables. To register a trusted existing build and run its tests, use `--adopt "$work"` instead of `--prepare`. A second instance cannot set up or play the same installation while it is running. Use a short ASCII path outside Git for builds.
+
 ## Run the suite again
 
 ```powershell

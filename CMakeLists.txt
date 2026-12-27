@@ -74,4 +74,4 @@ target_compile_definitions(baseline PRIVATE RECOMP_TRACE=1)
 # Leave the game's preferred address available. native32 relies on DEP for callbacks.
 target_link_options(baseline PRIVATE
   /STACK:262144 /BASE:0x60000000 /FIXED:NO /DYNAMICBASE:NO /NXCOMPAT /LARGEADDRESSAWARE)
-target_link_libraries(baseline PRIVATE user32 gdi32 kernel32 advapi32 winmm ole32 ws2_32 bcrypt)
+target_link_libraries(baseline PRIVATE user32 comctl32 gdi32 kernel32 advapi32 winmm ole32 ws2_32 bcrypt)
