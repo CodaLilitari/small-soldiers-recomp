@@ -4,6 +4,10 @@ Static recompilation of the **1998 Windows real-time strategy game** from DreamW
 
 **First mission playable in a window.** The translated build reaches Townhouse of Trouble (Gorgonites, Beginner). Our test selects Archer, orders a move and checks the destination against the original x86 running in the same host. Audio is silent and movies are skipped. Later missions and campaign completion remain untested.
 
+![Archer confronting a Commando in a toy-filled bedroom](docs/first-mission.png)
+
+*Townhouse of Trouble on Beginner, with Archer closing in on a Commando. Captured from the translated C build at 640 × 480.*
+
 This target is *Squad Commander* for PC. The PlayStation action game and *Globotech Design Lab* are separate titles. The companion project is [Chaos Island: The Lost World – Jurassic Park](https://github.com/CodaLilitari/chaos-island-recomp).
 
 ## Bring your own copy
