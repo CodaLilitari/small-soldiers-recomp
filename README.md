@@ -1,0 +1,67 @@
+# Small Soldiers: Squad Commander
+
+Static recompilation of the **1998 Windows real-time strategy game** from DreamWorks Interactive. This project uses [sp00nznet’s PCRecomp](https://github.com/sp00nznet/pcrecomp/tree/a21419f672449b719a658c2edcc6c2bac198eaab) to translate the original 32-bit x86 executable to C and build a Windows x86 comparison host with MSVC.
+
+**Status — startup and three routine comparisons pass.** The host follows recompiled startup from the PE entry to the first instruction boundary of `WinMain`, then exits before the game window opens. No menus or missions are playable yet.
+
+This target is *Squad Commander* for PC. The PlayStation action game and *Globotech Design Lab* are separate titles. The companion project is [Chaos Island: The Lost World – Jurassic Park](https://github.com/CodaLilitari/chaos-island-recomp).
+
+## Bring your own copy
+
+Use the original Windows CD, an ISO, a ZIP with one ISO, an extracted disc directory or the game executable. The driver reads only the game EXE from the disc. No installation or legacy setup program is required.
+
+| Supported image | Value |
+| --- | --- |
+| Disc path | `setup\ssoldier.exe` |
+| Size | 482,304 bytes |
+| SHA-256 | `d6f0a18cbeb3f73269a28882923e6df4c766c66e24f3e1c1c93e24faa60d0614` |
+| PE entry → WinMain | `0x00449970` → `0x00420EA0` |
+
+The checksum locks this baseline to one retail revision. Keep your game and all build output **outside Git**. No game code, data, original binaries, or generated C is included.
+
+## Build and test
+
+Use Windows x64, Python 3.13 (64-bit), and Visual Studio with the x86/x64 C++ tools, Windows SDK, CMake and Ninja. The test build used MSVC 19.51. From the checkout in PowerShell, choose a fresh external work directory and substitute your own disc path.
+
+```powershell
+$venv = "$env:LOCALAPPDATA\small-soldiers-tools"
+$work = "$env:LOCALAPPDATA\small-soldiers-run01"
+python -m venv "$venv"
+$env:Path = "$venv\Scripts;$env:Path"
+python -m pip install -r requirements.txt
+.\Setup.cmd "D:\Discs\SSoldiers.iso" --work "$work"
+```
+
+Setup verifies the EXE, fetches the [pinned toolkit ZIP](https://codeload.github.com/sp00nznet/pcrecomp/zip/a21419f672449b719a658c2edcc6c2bac198eaab), verifies its SHA-256, and runs the catalog, lift, build and tests. Only the toolkit is fetched by Setup. To use the same archive offline, append `--toolkit-zip "D:\Tools\pcrecomp.zip"`. Add `--lift-only` to stop after generating C. A new lift requires a new work directory.
+
+## Measured baseline
+
+| Measurement | Result |
+| --- | ---: |
+| Catalog entries | 3,721 |
+| Estimated coverage of the code address range | 94.11% |
+| Translated function bodies | 2,589 |
+| Dispatch aliases | 1,133 |
+| Total dispatch entries | 3,722 |
+| Lift errors / unsupported instructions reported | 0 / 0 |
+| Imports resolved by Windows or host | 205 / 205 |
+| Original x86 vs translated C | 48 / 48 cases |
+| Clean startup traces to WinMain | 2 / 2 |
+
+Coverage estimates the union of discovered address intervals. It does not measure gameplay completion. The lift discovered one more target than the catalog contained. Two startup callbacks at `0x00414F70` and `0x00423C30` were absent from the initial dispatch. The driver now seeds both and the tests require both to execute. The 16 video imports terminate the test if called. The baseline only exercises startup before playback.
+
+### Cross-game checks
+
+| Routine observed | Address | Field tested |
+| --- | --- | --- |
+| Set the low bit from the argument | `0x004087C0` | Object + 0x08 |
+| Set bit 2 and mark the object | `0x0040AD40` | Object + 0x48, marker + 0x70 |
+| Read bit 1 of a cell flag | `0x0041A660` | Rows + 0x34, byte 4 in a 12-byte record |
+
+Each build compares its own original machine code in Unicorn with its own translated C on identical synthetic inputs. The companion project tests the same operations at different addresses and field offsets. Shared behavior here does not establish equivalence of the two engines.
+
+See [testing and trace format](docs/testing.md), [static metrics](baseline.json), [retail profile](profile.json) and [contribution guidelines](CONTRIBUTING.md). The next milestone is a windowed first frame with original game data and a reference capture from the matching retail build.
+
+## Credits and license
+
+An independent preservation project using [PCRecomp](https://github.com/sp00nznet/pcrecomp) and the project conventions of [Overboard!](https://github.com/sp00nznet/overboard-recomp). Developed with OpenAI Codex. [MIT](LICENSE) covers this repository’s tooling. Original game materials and locally generated translations are outside that grant. See [NOTICE](NOTICE).

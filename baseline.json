@@ -1,0 +1,28 @@
+{
+  "capstone": "5.0.7",
+  "catalog": {
+    "code_bytes": 352768,
+    "coverage_pct": 94.11,
+    "covered_bytes": 331975,
+    "functions": 3721,
+    "instructions": 377660,
+    "leaves": 1175,
+    "thunks": 2
+  },
+  "dispatch": 3722,
+  "game": "small-soldiers",
+  "imports": 205,
+  "lift": {
+    "added": 1,
+    "alias_stubs": 1133,
+    "catch": 9,
+    "errors": 0,
+    "files": 10,
+    "lifted": 2589,
+    "no_terminator": 0,
+    "unimplemented": {}
+  },
+  "pcrecomp": "a21419f672449b719a658c2edcc6c2bac198eaab",
+  "pefile": "2024.8.26",
+  "sha256": "d6f0a18cbeb3f73269a28882923e6df4c766c66e24f3e1c1c93e24faa60d0614"
+}

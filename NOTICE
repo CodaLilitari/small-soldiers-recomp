@@ -1,0 +1,17 @@
+These independent comparison tools are maintained by CodaLilitari.
+Development and testing used OpenAI Codex (Coda) with human direction.
+The project name identifies the game needed to use these tools.
+
+This work builds on sp00nznet's PCRecomp and follows the layout and
+dispatch conventions of the Overboard! recompilation project.
+https://github.com/sp00nznet/pcrecomp
+https://github.com/sp00nznet/overboard-recomp
+
+PCRecomp and the Overboard! project retain their upstream licenses.
+The MIT notice for sp00nz is preserved in LICENSE. PCRecomp's third-party
+notices are in its own NOTICE and LICENSES directory.
+
+Retail software and the code and content derived from it remain the
+property of their respective owners. No game files or translated game
+code are distributed here. The project is independent of the original
+developers, publishers, rights holders and PCRecomp maintainers.

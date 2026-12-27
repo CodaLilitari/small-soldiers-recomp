@@ -1,0 +1,21 @@
+{
+  "id": "small-soldiers",
+  "title": "Small Soldiers: Squad Commander",
+  "exe": "ssoldier.exe",
+  "size": 482304,
+  "sha256": "d6f0a18cbeb3f73269a28882923e6df4c766c66e24f3e1c1c93e24faa60d0614",
+  "entry": 4495728,
+  "winmain": 4329120,
+  "probes": [
+    4229056,
+    4238656,
+    4302432
+  ],
+  "dirty": 112,
+  "rows": 52,
+  "flag": 4,
+  "startup_seeds": [
+    4280176,
+    4340784
+  ]
+}

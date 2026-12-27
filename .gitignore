@@ -1,0 +1,24 @@
+# Keep retail files, generated code, dependencies, traces and builds outside Git.
+# New source paths require deliberate review.
+*
+!/.gitignore
+!/.gitattributes
+!/LICENSE
+!/NOTICE
+!/README.md
+!/CONTRIBUTING.md
+!/CMakeLists.txt
+!/Setup.cmd
+!/build.cmd
+!/profile.json
+!/baseline.json
+!/requirements.txt
+!/run_lift.py
+!/src/
+!/src/main.c
+!/tools/
+!/tools/compare.py
+!/tools/conformance.py
+!/tools/test_inputs.py
+!/docs/
+!/docs/testing.md
