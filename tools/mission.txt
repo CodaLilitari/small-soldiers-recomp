@@ -1,0 +1,31 @@
+wait 3600
+shot menu
+click 520 99
+wait 900
+click 147 426
+click 134 267
+wait 1250
+click 607 458
+wait 1700
+shot home
+click 259 359
+wait 950
+shot briefing
+click 406 391
+move 315 235
+wait 3300
+shot tips
+click 300 365
+wait 2000
+shot scene
+handoff
+click 415 244
+wait 400
+move 330 184
+wait 600
+shot selected
+click 330 184
+move 303 292
+wait 2600
+shot moved
+end

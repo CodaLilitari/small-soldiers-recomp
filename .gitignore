@@ -16,6 +16,13 @@
 !/run_lift.py
 !/src/
 !/src/main.c
+!/src/mission.h
+!/src/draw.c
+!/src/video.c
+!/src/sound.c
+!/tools/stage_disc.py
+!/tools/mission.py
+!/tools/mission.txt
 !/tools/
 !/tools/compare.py
 !/tools/conformance.py

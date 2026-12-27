@@ -43,6 +43,9 @@ include("${PCRECOMP}/cmake/pcrecomp_gen.cmake")
 set(rt "${PCRECOMP}/runtime")
 add_executable(baseline
   src/main.c
+  src/draw.c
+  src/video.c
+  src/sound.c
   "${rt}/native32/native32.c"
   "${rt}/native32/modules32.c"
   "${rt}/native32/mcicd32.c"

@@ -8,9 +8,25 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import run_lift
 import conformance
+import mission
 
 
 class Inputs(unittest.TestCase):
+    def test_marker_sequence(self):
+        frame = [0] * (640 * 480)
+        self.assertEqual(mission.check_order(frame, 'scene'), [])
+        with self.assertRaises(ValueError):
+            mission.check_order(frame, 'selected')
+        for target, step in ((mission.START, 'selected'), (mission.GOAL, 'moved')):
+            frame = [0] * (640 * 480)
+            x, y = target
+            for row in ((0, 31) if mission.CI else range(5)):
+                pos = (y + row)*640 + x
+                frame[pos:pos + 32] = [0xffffff if mission.CI else 0x009000] * 32
+            self.assertEqual(mission.check_order(frame, step), [target])
+            with self.assertRaises(ValueError):
+                mission.check_order(frame, 'moved' if step == 'selected' else 'selected')
+
     def test_work_outside_checkout(self):
         with self.assertRaises(SystemExit):
             run_lift.external(run_lift.ROOT / 'build')

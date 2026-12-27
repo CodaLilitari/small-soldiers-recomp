@@ -1,6 +1,6 @@
 # Comparing a build
 
-This checkpoint has two separate tests of the translated code. A passing
+The fast checks and the mission replay test separate aspects of the translated code. A passing
 startup test says nothing about the accuracy of a whole mission. All paths
 below are local. Run the commands in PowerShell with the project virtual
 environment active. Set `$work` to the external directory given to Setup.cmd.
@@ -65,6 +65,23 @@ assert a particular game object class.
 `--startup` prints a JSON record at the boundary. A return code alone
 cannot prove that startup passed. Use the full suite to catch unresolved
 indirect calls or a missing marker.
+
+## Mission replay
+
+After staging data as described in the [README](../README.md), run `python tools/mission.py "$work"`. The script hashes the retail EXE and archives, runs the original x86 followed by the translated C and records the build and script hashes. It uses separate processes because the games check for an existing instance. Close other instances first.
+
+The test follows Play → Beginner → Gorgonites → Home Invasion → Townhouse of Trouble → dismiss tips. Each path must load a map with no marker at the two test points, select Archer and move the marker to its expected destination. The marker is the green strip below the character at (400, 272), then (304, 208). Positions are the top left of each region in game pixels. The test detects these visible outcomes without reading internal unit state.
+
+The report compares all 640 × 480 pixels of corresponding frames and rejects a difference over 10% at any step. That threshold screens for obvious divergences. Real time, animation, enemies, the pointer and fog of war can vary. A close pixel match alone cannot pass a missed order. Compare the local images if a test fails. Fixed waits in `tools/mission.txt` assume a responsive machine.
+
+The host supplies 16-bit RGB565 software DirectDraw, nonpersistent registry responses, clocked silent sound buffers and a one-frame movie stand-in. Some tip panels are blank. Both modes share these adapters, so this test cannot detect defects common to the adapters or establish original Windows driver fidelity. It covers one move, with no claims about saving, combat, full missions or real audio and video.
+
+### Local input and capture hooks
+
+The plan supports `wait ms`, `move x y`, `click x y`, `right x y`, `key vk` (decimal Windows virtual key), `shot name`, `handoff` and `end`. Coordinates are client pixels. Scripted messages target the game's own window. There is no global mouse or keyboard driver.
+
+* `--mission FILE` opens a window, skips snapshots and returns control to the player at `handoff`.
+* `--script FILE` uses a private desktop, ignores `handoff` and exits at `end`. Copy the plan to a fresh folder **outside Git** before invoking this mode directly. It writes each primary-surface BMP beside the plan and refuses to replace an existing screenshot. The Python runner handles these paths for you. A two-minute watchdog bounds scripted input.
 
 ## Rebuild just the host
 

@@ -2,13 +2,13 @@
 
 Static recompilation of the **1998 Windows real-time strategy game** from DreamWorks Interactive. This project uses [sp00nznet’s PCRecomp](https://github.com/sp00nznet/pcrecomp/tree/a21419f672449b719a658c2edcc6c2bac198eaab) to translate the original 32-bit x86 executable to C and build a Windows x86 comparison host with MSVC.
 
-**Status — startup and three routine comparisons pass.** The host follows recompiled startup from the PE entry to the first instruction boundary of `WinMain`, then exits before the game window opens. No menus or missions are playable yet.
+**First mission playable in a window.** The translated build reaches Townhouse of Trouble (Gorgonites, Beginner). Our test selects Archer, orders a move and checks the destination against the original x86 running in the same host. Audio is silent and movies are skipped. Later missions and campaign completion remain untested.
 
 This target is *Squad Commander* for PC. The PlayStation action game and *Globotech Design Lab* are separate titles. The companion project is [Chaos Island: The Lost World – Jurassic Park](https://github.com/CodaLilitari/chaos-island-recomp).
 
 ## Bring your own copy
 
-Use the original Windows CD, an ISO, a ZIP with one ISO, an extracted disc directory or the game executable. The driver reads only the game EXE from the disc. No installation or legacy setup program is required.
+Use the original Windows CD, an ISO, a ZIP with one ISO, an extracted disc directory or the game executable. The lift requires only the game EXE. Playing also requires the matching disc data. No installation or legacy setup program is required.
 
 | Supported image | Value |
 | --- | --- |
@@ -34,6 +34,27 @@ python -m pip install -r requirements.txt
 
 Setup verifies the EXE, fetches the [pinned toolkit ZIP](https://codeload.github.com/sp00nznet/pcrecomp/zip/a21419f672449b719a658c2edcc6c2bac198eaab), verifies its SHA-256, and runs the catalog, lift, build and tests. Only the toolkit is fetched by Setup. To use the same archive offline, append `--toolkit-zip "D:\Tools\pcrecomp.zip"`. Add `--lift-only` to stop after generating C. A new lift requires a new work directory.
 
+## Play and compare
+
+Stage the game archives once from the same disc. The tool checks the executable and each data file against the supported revision. If you built from a standalone EXE, supply the matching disc here.
+
+```powershell
+python tools/stage_disc.py "D:\Discs\SSoldiers.iso" --work "$work"
+python tools/mission.py "$work"
+```
+
+The second command runs both paths on private desktops. It writes snapshots, logs and a comparison report under a fresh `mission-*` directory in the work folder. Keep these files private. See [test details and limits](docs/testing.md#mission-replay).
+
+To take control on the first map, run this from the checkout. Leave the window alone while the script navigates the menus. Start playing once the console prints `live input enabled`.
+
+```powershell
+$plan = (Resolve-Path .\tools\mission.txt).Path
+Push-Location "$work"
+try { .\build\baseline.exe --play --mission "$plan" } finally { Pop-Location }
+```
+
+Use `--retail` in place of `--play` to execute the original x86 under the same adapters. Omit `--mission "$plan"` for manual navigation from startup. Close the game before changing modes. Use only a trusted local build and your matching copy of the game.
+
 ## Measured baseline
 
 | Measurement | Result |
@@ -48,7 +69,7 @@ Setup verifies the EXE, fetches the [pinned toolkit ZIP](https://codeload.github
 | Original x86 vs translated C | 48 / 48 cases |
 | Clean startup traces to WinMain | 2 / 2 |
 
-Coverage estimates the union of discovered address intervals. It does not measure gameplay completion. The lift discovered one more target than the catalog contained. Two startup callbacks at `0x00414F70` and `0x00423C30` were absent from the initial dispatch. The driver now seeds both and the tests require both to execute. The 16 video imports terminate the test if called. The baseline only exercises startup before playback.
+Coverage estimates the union of discovered address intervals. It does not measure gameplay completion. The lift discovered one more target than the catalog contained. Two startup callbacks at `0x00414F70` and `0x00423C30` were absent from the initial dispatch. The driver now seeds both and the tests require both to execute. The 16 video imports terminate the test if called. That trap applies only to the startup check. The play modes use a separate movie stand-in.
 
 ### Cross-game checks
 
@@ -60,7 +81,7 @@ Coverage estimates the union of discovered address intervals. It does not measur
 
 Each build compares its own original machine code in Unicorn with its own translated C on identical synthetic inputs. The companion project tests the same operations at different addresses and field offsets. Shared behavior here does not establish equivalence of the two engines.
 
-See [testing and trace format](docs/testing.md), [static metrics](baseline.json), [retail profile](profile.json) and [contribution guidelines](CONTRIBUTING.md). The next milestone is a windowed first frame with original game data and a reference capture from the matching retail build.
+See [testing and trace format](docs/testing.md), [static metrics](baseline.json), [retail profile](profile.json) and [contribution guidelines](CONTRIBUTING.md).
 
 ## Credits and license
 

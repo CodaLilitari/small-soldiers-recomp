@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT
- * Windows x86 comparison host. Only the locally generated functions run.
+ * Windows x86 comparison host. Use --retail for original x86.
  * The startup observation ends at the entrance to WinMain, before its body.
  */
 #define WIN32_LEAN_AND_MEAN
@@ -139,7 +139,11 @@ static int startup(void) {
     return 9;
 }
 
+#include "mission.h"
+
 int main(int argc, char **argv) {
+    if (argc>=2 && (!strcmp(argv[1],"--play") || !strcmp(argv[1],"--retail")))
+        return play(argc,argv);
     if ((argc != 2 && argc != 4) || (argc == 4 && strcmp(argv[2], "--trace")) ||
         (strcmp(argv[1], "--probe") && strcmp(argv[1], "--startup"))) {
         fputs("baseline.exe --probe|--startup [--trace FILE]\n", stderr);
