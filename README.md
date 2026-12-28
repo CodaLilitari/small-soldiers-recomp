@@ -2,6 +2,8 @@
 
 Static recompilation of the **1998 Windows real-time strategy game** from DreamWorks Interactive. This project uses [sp00nznet’s PCRecomp](https://github.com/sp00nznet/pcrecomp/tree/a21419f672449b719a658c2edcc6c2bac198eaab) to translate the original 32-bit x86 executable to C and build a Windows x86 comparison host with MSVC.
 
+**Play with [ChaosBumps Engine](https://github.com/CodaLilitari/chaosbumps-engine/tree/combined/four-games).** Our four-game test branch runs *Squad Commander* from your 1998 Windows CD. Follow the [Small Soldiers build guide](https://github.com/CodaLilitari/chaosbumps-engine/blob/combined/four-games/doc/smallsoldiers.md) to build the host and import the game. The upstream 1.0.1 release predates this support. On Windows you can also prepare [HD movies](https://github.com/CodaLilitari/chaosbumps-engine/blob/combined/four-games/doc/restoring-movies.md) and restored [sound effects](https://github.com/CodaLilitari/chaosbumps-engine/blob/combined/four-games/doc/restoring-sound.md) locally.
+
 **First mission playable in a window.** The translated build reaches Townhouse of Trouble (Gorgonites, Beginner). Our test selects Archer, orders a move and checks the destination against the original x86 running in the same host. Audio is silent and movies are skipped. Later missions and campaign completion remain untested.
 
 ![Archer confronting a Commando in a toy-filled bedroom](docs/first-mission.png)
