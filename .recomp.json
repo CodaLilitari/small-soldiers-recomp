@@ -1,0 +1,39 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Small Soldiers: Squad Commander",
+  "wikidata": "Q29962192",
+  "system": "PC (Windows)",
+  "type": "recomp",
+  "original": {
+    "revision": "1998 Windows CD",
+    "size": 482304
+  },
+  "project": "small-soldiers-recomp",
+  "status": "in-progress",
+  "targets": [
+    "Windows"
+  ],
+  "toolchain": "pcrecomp",
+  "approach": "PCRecomp translates ssoldier.exe to C and builds a Windows x86 player that can replay the same inputs against the original code.",
+  "maintainers": [
+    {
+      "name": "Andrei Kiralv",
+      "link": "https://github.com/CodaLilitari"
+    }
+  ],
+  "links": [
+    {
+      "label": "CD setup and controls",
+      "url": "https://github.com/CodaLilitari/small-soldiers-recomp/blob/main/README.md"
+    },
+    {
+      "label": "Supported executable and SHA-256",
+      "url": "https://github.com/CodaLilitari/small-soldiers-recomp/blob/main/profile.json"
+    },
+    {
+      "label": "Comparison tests",
+      "url": "https://github.com/CodaLilitari/small-soldiers-recomp/blob/main/docs/testing.md"
+    }
+  ],
+  "notes": "Use your own Windows CD. The translated game enters Townhouse of Trouble on Beginner and accepts movement orders for Archer. Replay tests compare the route with original x86. Audio and movies are disabled. Full campaigns remain unverified."
+}
